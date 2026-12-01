@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFLU · אישור חיבור</title>
+<style>
+:root{--bg:#FBF7F2;--card:#fff;--ink:#3A2B25;--mut:#8a766c;--acc:#C8745E;--line:#ecdfd5;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#14100D;--card:#201813;--ink:#F3E8E0;--mut:#b09c91;--acc:#E0917A;--line:#35281f;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Heebo,Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:16px}
+main{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px 22px;display:grid;gap:16px}
+h1{margin:0;font-size:24px;text-align:center}.logo{text-align:center;font-weight:800;letter-spacing:.14em;color:var(--acc);font-size:22px}
+p{margin:0;color:var(--mut)}label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
+input{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);direction:ltr;text-align:left}
+button{font:inherit;font-weight:700;padding:14px;border-radius:16px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.err{color:var(--bad);font-size:14px}.box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px}
+.box b{display:block;margin-bottom:2px}ul{margin:6px 0 0;padding-inline-start:20px}
+</style>
+</head>
+<body>
+<main id="app"><div class="logo">INFLU</div><p style="text-align:center">טוען...</p></main>
+<script>
+const URL0='https://ztgnjtfgarifumzsuykr.supabase.co',KEY='sb_publishable_ZSPck5GiIi_avgsfxpxObg_4yn2oy9K';
+const ALLOWED=['claude.ai','www.claude.ai','claude.com','www.claude.com'];
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aid=new URLSearchParams(location.search).get('authorization_id');
+let sess=null;try{sess=JSON.parse(sessionStorage.getItem('influ.consent')||'null')}catch(e){}
+async function api(path,o){o=o||{};const r=await fetch(URL0+'/auth/v1'+path,{method:o.method||'GET',headers:{apikey:KEY,'content-type':'application/json',...(o.tok?{Authorization:'Bearer '+o.tok}:{})},body:o.body?JSON.stringify(o.body):undefined});
+  let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error((j&&(j.msg||j.error_description||j.message||j.error))||('שגיאה '+r.status));return j}
+const SC={openid:'זיהוי החשבון שלך',profile:'שם הפרופיל',email:'כתובת האימייל',phone:'מספר הטלפון',offline_access:'שמירת החיבור לאורך זמן'};
+function shell(inner){app.innerHTML='<div class="logo">INFLU</div>'+inner}
+function login(err){
+  shell('<h1>כניסה לחשבון INFLU</h1><p style="text-align:center">כדי לחבר את Claude צריך להיכנס לחשבון שלך.</p>'+
+  (err?'<div class="err">'+esc(err)+'</div>':'')+
+  '<label>אימייל<input id="em" type="email" autocomplete="email"></label>'+
+  '<label>סיסמה<input id="pw" type="password" autocomplete="current-password"></label>'+
+  '<button id="go">כניסה</button>');
+  $('#go').onclick=async()=>{const b=$('#go');b.disabled=true;
+    try{const j=await api('/token?grant_type=password',{method:'POST',body:{email:$('#em').value.trim(),password:$('#pw').value}});
+      sess={tok:j.access_token};sessionStorage.setItem('influ.consent',JSON.stringify(sess));consent()}
+    catch(e){login(/invalid/i.test(e.message)?'האימייל או הסיסמה לא נכונים':e.message)}}}
+async function done(action){
+  [...document.querySelectorAll('button')].forEach(x=>x.disabled=true);
+  try{const r=await api('/oauth/authorizations/'+encodeURIComponent(aid)+'/consent',{method:'POST',tok:sess.tok,body:{action}});
+    shell('<h1>עוד רגע...</h1><p style="text-align:center">מחזיר אותך ל-Claude.</p>');location.href=r.redirect_url||r.redirect_to}
+  catch(e){shell('<h1>משהו השתבש</h1><div class="err">'+esc(e.message)+'</div>')}}
+async function consent(){
+  if(!aid){shell('<h1>INFLU</h1><p style="text-align:center">הדף הזה משמש לאישור חיבור של Claude לחשבון INFLU. פתחו אותו מתוך Claude.</p>');return}
+  if(!sess){login();return}
+  let d;try{d=await api('/oauth/authorizations/'+encodeURIComponent(aid),{tok:sess.tok})}
+  catch(e){if(/jwt|expired|unauthor|token/i.test(e.message)){sessionStorage.removeItem('influ.consent');sess=null;login();return}shell('<h1>שגיאה</h1><div class="err">'+esc(e.message)+'</div>');return}
+  if(d&&d.redirect_url&&!d.authorization_id){location.href=d.redirect_url;return}
+  let host='';try{host=new URL(d.redirect_uri).hostname}catch(e){}
+  if(!ALLOWED.includes(host)){shell('<h1>חיבור לא מורשה</h1><p style="text-align:center">רק Claude (claude.ai) יכול להתחבר ל-INFLU בדרך הזאת. הבקשה נדחתה.</p>');try{await api('/oauth/authorizations/'+encodeURIComponent(aid)+'/consent',{method:'POST',tok:sess.tok,body:{action:'deny'}})}catch(e){}return}
+  const sc=(d.scope||'').split(' ').filter(Boolean).filter(s=>SC[s]);
+  shell('<h1>לחבר את Claude ל-INFLU?</h1>'+
+  '<div class="box"><b>'+esc((d.client&&d.client.name)||'Claude')+'</b>ביקש גישה לחשבון INFLU שלך.</div>'+
+  '<div class="box"><b>מה Claude יוכל לעשות</b><ul><li>לקרוא את הקמפיינים, התכנים והתשלומים שלך</li><li>לעדכן סטטוסים, תאריכים, הערות ולהוסיף תכנים</li></ul>'+
+  (sc.length?'<p style="margin-top:8px;font-size:13px">הרשאות טכניות: '+sc.map(s=>SC[s]).join(', ')+'</p>':'')+'</div>'+
+  '<p style="font-size:13px">אפשר לנתק בכל רגע מתוך האפליקציה. Claude לא רואה סיסמאות.</p>'+
+  '<div class="row"><button class="sec" id="no">ביטול</button><button id="yes">אישור</button></div>');
+  $('#yes').onclick=()=>done('approve');$('#no').onclick=()=>done('deny')}
+consent();
+</script>
+</body>
+</html>
